@@ -1,0 +1,496 @@
+rules_version = '2';
+
+// ===============================================================
+// Unified Security Rules — Gymflow (gymflow-ba828)
+// Shared by:
+//   - Desktop Admin App (Electron + Vue 2 + Biometric Bridge)
+//   - Mobile App (Android Kotlin + Jetpack Compose)
+//   - Secure API Layer (Vercel Serverless + Firebase Admin SDK)
+//
+// RBAC Model:
+//   Trusted roles come from Firebase Auth Custom Claims (`request.auth.token.role`)
+//   or immutable server/setup-managed `usuarios/{uid}.role`:
+//     - superadmin : full access to all gym operations & staff management
+//     - admin      : gym manager (members, plans, payments, visits, terminals, staff)
+//     - staff      : front desk / reception (members, visits, payments, biometric verify)
+//     - trainer    : coach (read assigned members, manage trainingPlans & nutritionPlans)
+//     - member     : athlete (read own profile/membership/visits/plans/QR, update own fitness stats)
+//
+// NOTE: Prototype rules — review and test with Firebase Emulator before production deploy.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions — Identity & RBAC
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isSystemInitialized() {
+      return exists(/databases/$(database)/documents/meta/estado);
+    }
+
+    function staffProfileExists() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    function getStaffRole() {
+      return staffProfileExists()
+        ? get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('role', 'staff')
+        : null;
+    }
+
+    function hasClaimRole(roles) {
+      return isAuthenticated() &&
+        'role' in request.auth.token &&
+        request.auth.token.role in roles;
+    }
+
+    function hasEffectiveRole(roles) {
+      return hasClaimRole(roles) || (getStaffRole() in roles);
+    }
+
+    function isSuperAdmin() {
+      return hasEffectiveRole(['superadmin']);
+    }
+
+    function isAdmin() {
+      return hasEffectiveRole(['superadmin', 'admin']);
+    }
+
+    function isStaff() {
+      return hasEffectiveRole(['superadmin', 'admin', 'staff']);
+    }
+
+    function isTrainer() {
+      return hasEffectiveRole(['superadmin', 'admin', 'trainer']);
+    }
+
+    // ===============================================================
+    // Helper Functions — Field & Type Validation
+    // ===============================================================
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNullableString(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalNullableNumber(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 200 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidEdad(data) {
+      return !('edad' in data) ||
+        (data.edad is number && data.edad >= 0 && data.edad <= 150) ||
+        (data.edad is string && data.edad.size() <= 10);
+    }
+
+    function isValidHuellaDigitalMap(h) {
+      return h is map &&
+        h.keys().hasOnly([
+          'registrada', 'dedo', 'template', 'templateHash',
+          'calidad', 'dispositivo', 'origen', 'fechaRegistro'
+        ]) &&
+        h.keys().hasAll(['registrada']) &&
+        h.registrada is bool &&
+        h.registrada == true &&
+        (!('dedo' in h) || isNonEmptyString(h.dedo, 40)) &&
+        isOptionalString(h, 'template', 20000) &&
+        isOptionalString(h, 'templateHash', 128) &&
+        (!('calidad' in h) || (h.calidad is number && h.calidad >= 0 && h.calidad <= 100)) &&
+        isOptionalString(h, 'dispositivo', 150) &&
+        isOptionalString(h, 'origen', 40) &&
+        isOptionalString(h, 'fechaRegistro', 40);
+    }
+
+    function isValidHuellaDigital(data) {
+      return !('huellaDigital' in data) ||
+        data.huellaDigital == null ||
+        isValidHuellaDigitalMap(data.huellaDigital);
+    }
+
+    // ===============================================================
+    // Domain Validators (Invoked in BOTH create and update)
+    // ===============================================================
+
+    function isValidMetaEstado(data) {
+      return hasOnlyAllowedFields(['inicializado', 'creadoEn']) &&
+        hasRequiredFields(['inicializado']) &&
+        data.inicializado is bool &&
+        data.inicializado == true &&
+        isOptionalTimestamp(data, 'creadoEn');
+    }
+
+    function isValidUsuario(data) {
+      return hasOnlyAllowedFields([
+          'usuario', 'nombre', 'telefono', 'email', 'proveedor', 'foto',
+          'role', 'activo', 'gymId', 'creadoEn'
+        ]) &&
+        hasRequiredFields(['usuario', 'nombre']) &&
+        isNonEmptyString(data.usuario, 100) &&
+        isNonEmptyString(data.nombre, 150) &&
+        isOptionalString(data, 'telefono', 40) &&
+        (!('email' in data) || isValidEmail(data.email)) &&
+        (!('proveedor' in data) || data.proveedor in ['email', 'google']) &&
+        isOptionalNullableString(data, 'foto', 500) &&
+        (!('role' in data) || data.role in ['superadmin', 'admin', 'staff', 'trainer']) &&
+        isOptionalBool(data, 'activo') &&
+        isOptionalString(data, 'gymId', 100) &&
+        isOptionalTimestamp(data, 'creadoEn');
+    }
+
+    function isValidMembresia(data) {
+      return hasOnlyAllowedFields([
+          'nombre', 'duracion', 'precio', 'visitasLimite',
+          'horarioDesde', 'horarioHasta', 'activo', 'gymId'
+        ]) &&
+        hasRequiredFields(['nombre', 'duracion', 'precio']) &&
+        isNonEmptyString(data.nombre, 150) &&
+        data.duracion is number && data.duracion > 0 && data.duracion <= 36500 &&
+        data.precio is number && data.precio >= 0 && data.precio <= 10000000 &&
+        isOptionalNullableNumber(data, 'visitasLimite', 1, 10000) &&
+        isOptionalString(data, 'horarioDesde', 10) &&
+        isOptionalString(data, 'horarioHasta', 10) &&
+        isOptionalBool(data, 'activo') &&
+        isOptionalString(data, 'gymId', 80);
+    }
+
+    function isValidMiembro(data) {
+      return hasOnlyAllowedFields([
+          'nombre', 'apellidos', 'matricula', 'authUid', 'email', 'telefono',
+          'direccion', 'edad', 'sufreEnfermedad', 'tieneSeguro', 'enfermedad',
+          'institucion', 'nombreContacto', 'telefonoContacto', 'imagen',
+          'imagenCambia', 'estado', 'idMembresia', 'nombreMembresia',
+          'fechaInicio', 'fechaFin', 'fechaRegistro', 'huellaDigital',
+          'tieneHuella', 'gymId', 'currentGoal', 'weightLbs', 'bodyFatPct',
+          'coachProgressPct'
+        ]) &&
+        hasRequiredFields(['nombre']) &&
+        isNonEmptyString(data.nombre, 150) &&
+        isOptionalString(data, 'apellidos', 150) &&
+        isOptionalString(data, 'matricula', 60) &&
+        isOptionalNullableString(data, 'authUid', 128) &&
+        (!('email' in data) || data.email == null || data.email == '' || isValidEmail(data.email)) &&
+        isOptionalString(data, 'telefono', 40) &&
+        isOptionalString(data, 'direccion', 300) &&
+        isValidEdad(data) &&
+        isOptionalBool(data, 'sufreEnfermedad') &&
+        isOptionalBool(data, 'tieneSeguro') &&
+        isOptionalString(data, 'enfermedad', 500) &&
+        isOptionalString(data, 'institucion', 200) &&
+        isOptionalString(data, 'nombreContacto', 150) &&
+        isOptionalString(data, 'telefonoContacto', 40) &&
+        isOptionalNullableString(data, 'imagen', 900000) &&
+        isOptionalBool(data, 'imagenCambia') &&
+        (!('estado' in data) || data.estado in ['ACTIVO', 'VENCIDO', 'SIN MEMBRESÍA', 'SUSPENDIDO']) &&
+        isOptionalNullableString(data, 'idMembresia', 100) &&
+        isOptionalNullableString(data, 'nombreMembresia', 150) &&
+        isOptionalNullableString(data, 'fechaInicio', 40) &&
+        isOptionalNullableString(data, 'fechaFin', 40) &&
+        isOptionalString(data, 'fechaRegistro', 40) &&
+        isValidHuellaDigital(data) &&
+        isOptionalBool(data, 'tieneHuella') &&
+        isOptionalString(data, 'gymId', 80) &&
+        isOptionalString(data, 'currentGoal', 200) &&
+        isOptionalNumber(data, 'weightLbs', 30, 1000) &&
+        isOptionalNumber(data, 'bodyFatPct', 2, 75) &&
+        isOptionalNumber(data, 'coachProgressPct', 0, 100);
+    }
+
+    function isValidPago(data) {
+      return hasOnlyAllowedFields([
+          'matricula', 'idMiembro', 'authUid', 'idMembresia', 'nombreMembresia',
+          'idUsuario', 'fecha', 'monto', 'metodoPago', 'referencia', 'gymId', 'rawTimestamp'
+        ]) &&
+        hasRequiredFields(['monto', 'fecha']) &&
+        data.monto is number && data.monto > 0 && data.monto <= 10000000 &&
+        isNonEmptyString(data.fecha, 40) &&
+        isOptionalString(data, 'matricula', 60) &&
+        isOptionalNullableString(data, 'idMiembro', 100) &&
+        isOptionalNullableString(data, 'authUid', 128) &&
+        isOptionalString(data, 'idMembresia', 100) &&
+        isOptionalString(data, 'nombreMembresia', 150) &&
+        (!('idUsuario' in data) || data.idUsuario == request.auth.uid) &&
+        isOptionalString(data, 'metodoPago', 40) &&
+        isOptionalString(data, 'referencia', 120) &&
+        isOptionalString(data, 'gymId', 80) &&
+        isOptionalNumber(data, 'rawTimestamp', 0, 9999999999999);
+    }
+
+    function isValidVisita(data) {
+      return hasOnlyAllowedFields([
+          'idMiembro', 'authUid', 'nombreMiembro', 'matricula', 'idUsuario',
+          'idMembresia', 'nombreMembresia', 'fecha', 'rawTimestamp', 'tipo',
+          'metodo', 'estado', 'motivoDenegado', 'deviceId', 'deviceName', 'gymId'
+        ]) &&
+        hasRequiredFields(['fecha']) &&
+        isNonEmptyString(data.fecha, 40) &&
+        isOptionalNullableString(data, 'idMiembro', 100) &&
+        isOptionalNullableString(data, 'authUid', 128) &&
+        isOptionalString(data, 'nombreMiembro', 150) &&
+        isOptionalString(data, 'matricula', 60) &&
+        isOptionalNullableString(data, 'idMembresia', 100) &&
+        isOptionalString(data, 'nombreMembresia', 150) &&
+        (!('idUsuario' in data) || data.idUsuario == request.auth.uid) &&
+        isOptionalNumber(data, 'rawTimestamp', 0, 9999999999999) &&
+        (!('tipo' in data) || data.tipo in ['entrada', 'salida', 'denegado']) &&
+        (!('metodo' in data) || data.metodo in ['huella', 'qr', 'manual']) &&
+        (!('estado' in data) || data.estado in ['permitido', 'denegado']) &&
+        isOptionalNullableString(data, 'motivoDenegado', 120) &&
+        isOptionalString(data, 'deviceId', 80) &&
+        isOptionalString(data, 'deviceName', 150) &&
+        isOptionalString(data, 'gymId', 80);
+    }
+
+    function isValidAjustes(data) {
+      return hasOnlyAllowedFields([
+          'nombre', 'telefono', 'direccion', 'logo', 'moneda',
+          'diasGracia', 'diasAlertaVencimiento', 'husoHorario', 'actualizadoEn'
+        ]) &&
+        isOptionalString(data, 'nombre', 150) &&
+        isOptionalString(data, 'telefono', 40) &&
+        isOptionalString(data, 'direccion', 300) &&
+        isOptionalNullableString(data, 'logo', 900000) &&
+        isOptionalString(data, 'moneda', 10) &&
+        isOptionalNumber(data, 'diasGracia', 0, 365) &&
+        isOptionalNumber(data, 'diasAlertaVencimiento', 0, 365) &&
+        isOptionalString(data, 'husoHorario', 80) &&
+        isOptionalTimestamp(data, 'actualizadoEn');
+    }
+
+    function isValidTerminal(data) {
+      return hasOnlyAllowedFields([
+          'nombre', 'zona', 'modelo', 'ip', 'puerto', 'estado',
+          'latenciaMs', 'ultimoHeartbeat', 'activo', 'gymId'
+        ]) &&
+        hasRequiredFields(['nombre', 'zona']) &&
+        isNonEmptyString(data.nombre, 120) &&
+        isNonEmptyString(data.zona, 120) &&
+        isOptionalString(data, 'modelo', 100) &&
+        isOptionalString(data, 'ip', 64) &&
+        isOptionalNumber(data, 'puerto', 1, 65535) &&
+        (!('estado' in data) || data.estado in ['online', 'offline', 'degraded']) &&
+        isOptionalNumber(data, 'latenciaMs', 0, 60000) &&
+        isOptionalTimestamp(data, 'ultimoHeartbeat') &&
+        isOptionalBool(data, 'activo') &&
+        isOptionalString(data, 'gymId', 80);
+    }
+
+    function isValidTrainingPlan(data) {
+      return hasOnlyAllowedFields([
+          'memberUid', 'trainerUid', 'titulo', 'objetivo', 'ejercicios',
+          'estado', 'gymId', 'creadoAt', 'actualizadoAt'
+        ]) &&
+        hasRequiredFields(['memberUid', 'titulo']) &&
+        isNonEmptyString(data.memberUid, 128) &&
+        isOptionalString(data, 'trainerUid', 128) &&
+        isNonEmptyString(data.titulo, 150) &&
+        isOptionalString(data, 'objetivo', 300) &&
+        (!('ejercicios' in data) || (data.ejercicios is list && data.ejercicios.size() <= 50)) &&
+        (!('estado' in data) || data.estado in ['activo', 'borrador', 'completado']) &&
+        isOptionalString(data, 'gymId', 80) &&
+        isOptionalString(data, 'creadoAt', 40) &&
+        isOptionalString(data, 'actualizadoAt', 40);
+    }
+
+    function isValidNutritionPlan(data) {
+      return hasOnlyAllowedFields([
+          'memberUid', 'trainerUid', 'caloriasObjetivo', 'proteinaG',
+          'carbohidratosG', 'grasasG', 'comidas', 'notas', 'gymId', 'actualizadoAt'
+        ]) &&
+        hasRequiredFields(['memberUid']) &&
+        isNonEmptyString(data.memberUid, 128) &&
+        isOptionalString(data, 'trainerUid', 128) &&
+        isOptionalNumber(data, 'caloriasObjetivo', 500, 10000) &&
+        isOptionalNumber(data, 'proteinaG', 0, 600) &&
+        isOptionalNumber(data, 'carbohidratosG', 0, 1200) &&
+        isOptionalNumber(data, 'grasasG', 0, 400) &&
+        (!('comidas' in data) || (data.comidas is list && data.comidas.size() <= 20)) &&
+        isOptionalString(data, 'notas', 1000) &&
+        isOptionalString(data, 'gymId', 80) &&
+        isOptionalString(data, 'actualizadoAt', 40);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Initialization state (single document public get for Desktop Login setup check)
+    match /meta/estado {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+        !isSystemInitialized() &&
+        isValidMetaEstado(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // 2. Staff users (admin/staff/trainer)
+    match /usuarios/{uid} {
+      allow read: if isStaff() || isOwner(uid);
+      allow create: if isValidUsuario(request.resource.data) && (
+        isAdmin() ||
+        (!isSystemInitialized() && isOwner(uid))
+      );
+      allow update: if isValidUsuario(request.resource.data) &&
+        areImmutableFieldsUnchanged(['email', 'creadoEn']) && (
+          isAdmin() ||
+          (isOwner(uid) && areImmutableFieldsUnchanged(['role', 'activo']))
+        );
+      allow delete: if isAdmin() && !isOwner(uid);
+    }
+
+    // 3. Membership plans (publicly readable to authenticated users, admin-writable)
+    match /membresias/{id} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidMembresia(request.resource.data);
+      allow update: if isAdmin() && isValidMembresia(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 4. Gym members (staff full CRUD; member reads own doc and updates only fitness stats)
+    match /miembros/{id} {
+      allow read: if isStaff() || isTrainer() ||
+        (isAuthenticated() && (id == request.auth.uid || resource.data.authUid == request.auth.uid));
+
+      allow create: if isStaff() &&
+        isValidMiembro(request.resource.data) &&
+        hasRequiredFields(['nombre', 'matricula']) &&
+        isNonEmptyString(request.resource.data.matricula, 60);
+
+      allow update: if isValidMiembro(request.resource.data) &&
+        areImmutableFieldsUnchanged(['matricula', 'fechaRegistro']) && (
+          isStaff() ||
+          (
+            isAuthenticated() &&
+            (id == request.auth.uid || resource.data.authUid == request.auth.uid) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'currentGoal', 'weightLbs', 'bodyFatPct', 'telefono'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin();
+
+      // 4b. Private biometric templates (strictly staff-only, never exposed to members/trainers)
+      match /biometria/{docId} {
+        allow read: if isStaff() && docId == 'actual';
+        allow create, update: if isStaff() && docId == 'actual' &&
+          isValidHuellaDigitalMap(request.resource.data);
+        allow delete: if isAdmin() && docId == 'actual';
+      }
+    }
+
+    // 5. Payments (immutable financial ledger)
+    match /pagos/{id} {
+      allow read: if isStaff() ||
+        (isAuthenticated() && resource.data.authUid == request.auth.uid);
+      allow create: if isStaff() && isValidPago(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // 6. Visits & Access Events (immutable attendance log shared by Desktop & Mobile)
+    match /visitas/{id} {
+      allow read: if isStaff() ||
+        (isAuthenticated() && resource.data.authUid == request.auth.uid);
+      allow create: if isStaff() && isValidVisita(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // 7. Gym configuration (singleton 'config')
+    match /ajustes/{docId} {
+      allow read: if isAuthenticated() && docId == 'config';
+      allow create, update: if docId == 'config' &&
+        isValidAjustes(request.resource.data) && (
+          isAdmin() || !isSystemInitialized()
+        );
+      allow delete: if false;
+    }
+
+    // 8. Access Terminals (ZKTeco / SpeedGate devices)
+    match /terminales/{terminalId} {
+      allow read: if isStaff();
+      allow create, update: if isAdmin() && isValidTerminal(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 9. Training Plans (Mobile Coach Hub & Member Workouts)
+    match /trainingPlans/{planId} {
+      allow read: if isStaff() || isTrainer() ||
+        (isAuthenticated() && resource.data.memberUid == request.auth.uid);
+      allow create, update: if isTrainer() && isValidTrainingPlan(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 10. Nutrition Plans (Mobile Coach Hub & Member Nutrition)
+    match /nutritionPlans/{memberUid} {
+      allow read: if isStaff() || isTrainer() || isOwner(memberUid);
+      allow create, update: if isTrainer() &&
+        isValidNutritionPlan(request.resource.data) &&
+        request.resource.data.memberUid == memberUid;
+      allow delete: if isAdmin();
+    }
+
+    // 11. Signed QR Access Passes (Server-only write via Admin SDK)
+    match /accessPasses/{memberUid} {
+      allow read: if isStaff() || isOwner(memberUid);
+      allow write: if false;
+    }
+
+    // 12. Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

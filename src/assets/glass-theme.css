@@ -1,0 +1,420 @@
+:root {
+  --gym-primary: #CCFF00;
+  --gym-primary-soft: rgba(204, 255, 0, 0.16);
+  --gym-secondary: #1A1A1A;
+  --gym-tertiary: #FFFFFF;
+  --gym-neutral: #5409BD;
+  --gym-bg-deep: #130030;
+  --gym-bg-mid: #220257;
+  --gym-glass-bg: linear-gradient(140deg, rgba(68, 14, 150, 0.56) 0%, rgba(28, 3, 68, 0.72) 100%);
+  --gym-glass-bg-strong: linear-gradient(140deg, rgba(78, 16, 170, 0.72) 0%, rgba(28, 3, 68, 0.86) 100%);
+  --gym-glass-border: rgba(255, 255, 255, 0.14);
+  --gym-glass-border-hover: rgba(204, 255, 0, 0.42);
+  --gym-shadow: 0 14px 40px rgba(7, 0, 24, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --gym-font-display: 'Audiowide', sans-serif;
+  --gym-font-body: 'Lexend', sans-serif;
+}
+
+/* Base Canvas */
+html,
+body {
+  background-color: var(--gym-bg-deep);
+  color: var(--gym-tertiary);
+  font-family: var(--gym-font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.v-application {
+  font-family: var(--gym-font-body) !important;
+  background:
+    radial-gradient(circle at 12% 14%, rgba(84, 9, 189, 0.78) 0%, transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(204, 255, 0, 0.13) 0%, transparent 34%),
+    radial-gradient(circle at 82% 86%, rgba(84, 9, 189, 0.52) 0%, transparent 45%),
+    radial-gradient(circle at 20% 88%, rgba(124, 77, 255, 0.24) 0%, transparent 40%),
+    linear-gradient(160deg, #16003A 0%, #0D0024 55%, #1A0245 100%) !important;
+  background-attachment: fixed !important;
+  color: #F4F2FF !important;
+  min-height: 100vh;
+}
+
+/* Typography Hierarchy */
+.v-application h1,
+.v-application h2,
+.v-application h3,
+.v-application .display-1,
+.v-application .display-2,
+.v-application .text-h4,
+.v-application .text-h5,
+.v-application .text-h6,
+.v-application .headline,
+.v-application .v-toolbar__title,
+.font-display {
+  font-family: var(--gym-font-display) !important;
+  letter-spacing: 0.02em;
+}
+
+.v-application .grey--text,
+.v-application .text--secondary {
+  color: rgba(232, 226, 255, 0.72) !important;
+}
+
+.v-application .text--primary {
+  color: #FFFFFF !important;
+}
+
+/* Glassmorphism Panels & Cards */
+.glass-panel,
+.v-application .v-card:not(.v-sheet--tile):not(.no-glass) {
+  background: var(--gym-glass-bg) !important;
+  backdrop-filter: blur(20px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(155%) !important;
+  border: 1px solid var(--gym-glass-border) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--gym-shadow) !important;
+  color: #FFFFFF !important;
+  transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
+}
+
+.glass-panel-hover:hover {
+  transform: translateY(-3px);
+  border-color: var(--gym-glass-border-hover) !important;
+  box-shadow: 0 18px 44px rgba(7, 0, 24, 0.56), 0 0 24px rgba(204, 255, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+
+.v-dialog > .v-card {
+  background: var(--gym-glass-bg-strong) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+}
+
+/* Glassmorphism Pill Buttons */
+.v-application .v-btn {
+  font-family: var(--gym-font-body) !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  letter-spacing: 0.015em !important;
+  border-radius: 9999px !important;
+  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.v-application .v-btn:not(.v-btn--icon):not(.v-btn--fab):not(.v-btn--text):not(.v-btn--outlined) {
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: 0 6px 20px rgba(8, 0, 26, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+/* Primary & Success CTA in Neon Lime with Dark Ink */
+.v-application .v-btn.primary,
+.v-application .v-btn.success,
+.v-application .v-btn.lime-cta {
+  background: linear-gradient(135deg, #D6FF33 0%, #CCFF00 100%) !important;
+  color: #1A1A1A !important;
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+  box-shadow: 0 8px 24px rgba(204, 255, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+.v-application .v-btn.primary .v-icon,
+.v-application .v-btn.success .v-icon,
+.v-application .v-btn.lime-cta .v-icon {
+  color: #1A1A1A !important;
+}
+
+.v-application .v-btn.primary:hover,
+.v-application .v-btn.success:hover,
+.v-application .v-btn.lime-cta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(204, 255, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+}
+
+/* Secondary / Glass Violet Buttons */
+.v-application .v-btn.secondary,
+.v-application .v-btn.indigo,
+.v-application .v-btn.blue,
+.v-application .v-btn.purple,
+.v-application .v-btn.deep-purple {
+  background: rgba(84, 9, 189, 0.56) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+}
+
+.v-application .v-btn.secondary:hover,
+.v-application .v-btn.indigo:hover,
+.v-application .v-btn.blue:hover,
+.v-application .v-btn.purple:hover,
+.v-application .v-btn.deep-purple:hover {
+  background: rgba(107, 25, 224, 0.72) !important;
+  border-color: rgba(204, 255, 0, 0.45) !important;
+  transform: translateY(-1px);
+}
+
+/* Error / Destructive Soft Pill */
+.v-application .v-btn.error,
+.v-application .v-btn.red {
+  background: rgba(255, 107, 129, 0.22) !important;
+  color: #FFD5DC !important;
+  border: 1px solid rgba(255, 107, 129, 0.45) !important;
+}
+
+.v-application .v-btn.error:hover,
+.v-application .v-btn.red:hover {
+  background: rgba(255, 107, 129, 0.36) !important;
+  transform: translateY(-1px);
+}
+
+/* Warning / Amber Soft Pill */
+.v-application .v-btn.warning,
+.v-application .v-btn.orange {
+  background: rgba(255, 183, 77, 0.2) !important;
+  color: #FFE4BA !important;
+  border: 1px solid rgba(255, 183, 77, 0.45) !important;
+}
+
+/* Outlined Glass Buttons */
+.v-application .v-btn--outlined {
+  background: rgba(84, 9, 189, 0.22) !important;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+}
+
+.v-application .v-btn--outlined:hover {
+  border-color: var(--gym-primary) !important;
+  background: rgba(204, 255, 0, 0.12) !important;
+}
+
+/* Circular Glass Icon Buttons */
+.v-application .v-btn--icon,
+.v-application .v-btn--fab {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.v-application .v-btn--fab.primary {
+  background: linear-gradient(135deg, #D6FF33 0%, #CCFF00 100%) !important;
+  color: #1A1A1A !important;
+}
+
+/* Top App Bar & Navigation Drawer */
+.v-app-bar.glass-topbar {
+  background: rgba(26, 2, 66, 0.68) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 8px 32px rgba(8, 0, 26, 0.38) !important;
+}
+
+.v-navigation-drawer.glass-drawer {
+  background: linear-gradient(180deg, rgba(44, 6, 106, 0.84) 0%, rgba(20, 1, 52, 0.92) 100%) !important;
+  backdrop-filter: blur(24px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+.glass-drawer .v-list-item {
+  border-radius: 9999px !important;
+  margin-bottom: 6px;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+  transition: all 0.2s ease;
+}
+
+.glass-drawer .v-list-item:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.glass-drawer .v-list-item--active {
+  background: linear-gradient(135deg, #D6FF33 0%, #CCFF00 100%) !important;
+  color: #1A1A1A !important;
+  box-shadow: 0 8px 22px rgba(204, 255, 0, 0.3) !important;
+}
+
+.glass-drawer .v-list-item--active .v-list-item__title,
+.glass-drawer .v-list-item--active .v-icon {
+  color: #1A1A1A !important;
+  font-weight: 600;
+}
+
+.glass-drawer .v-list-item--active::before {
+  opacity: 0 !important;
+}
+
+/* Inputs, Selects & Search Bars */
+.v-application .v-input__slot {
+  border-radius: 16px !important;
+}
+
+.v-application .v-text-field--outlined > .v-input__control > .v-input__slot,
+.v-application .v-text-field--solo > .v-input__control > .v-input__slot {
+  background: rgba(24, 2, 58, 0.62) !important;
+  backdrop-filter: blur(12px);
+}
+
+.v-application .v-text-field--outlined fieldset {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+.v-application .v-text-field--outlined.v-input--is-focused fieldset {
+  border-color: var(--gym-primary) !important;
+  border-width: 1.5px !important;
+}
+
+.v-application .theme--dark.v-text-field > .v-input__control > .v-input__slot:before {
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+/* Data Tables & Simple Tables */
+.v-application .v-data-table,
+.v-application .v-data-table__wrapper {
+  background: transparent !important;
+  color: #F4F2FF !important;
+}
+
+.v-application .v-data-table {
+  background: var(--gym-glass-bg) !important;
+  backdrop-filter: blur(18px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+  border: 1px solid var(--gym-glass-border) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--gym-shadow) !important;
+  overflow: hidden;
+}
+
+.v-application .v-data-table > .v-data-table__wrapper > table > thead > tr > th {
+  color: rgba(204, 255, 0, 0.92) !important;
+  font-family: var(--gym-font-body) !important;
+  font-weight: 600 !important;
+  font-size: 0.78rem !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(22, 2, 54, 0.45) !important;
+}
+
+.v-application .v-data-table > .v-data-table__wrapper > table > tbody > tr:not(:last-child) > td {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+.v-application .v-data-table > .v-data-table__wrapper > table > tbody > tr:hover:not(.v-data-table__expanded__content):not(.v-data-table__empty-wrapper) {
+  background: rgba(204, 255, 0, 0.07) !important;
+}
+
+.v-application .v-data-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: rgba(22, 2, 54, 0.35) !important;
+}
+
+/* Menus, Lists, Steppers, Toolbars inside Cards */
+.v-application .v-menu__content {
+  border-radius: 18px !important;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 16px 40px rgba(6, 0, 20, 0.55) !important;
+}
+
+.v-application .v-menu__content .v-list {
+  background: rgba(34, 4, 82, 0.94) !important;
+  backdrop-filter: blur(20px) !important;
+}
+
+.v-application .v-stepper {
+  background: var(--gym-glass-bg) !important;
+  backdrop-filter: blur(20px) !important;
+  border: 1px solid var(--gym-glass-border) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--gym-shadow) !important;
+}
+
+.v-application .v-stepper__header {
+  background: rgba(22, 2, 54, 0.45) !important;
+  box-shadow: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.v-application .v-stepper__step--active .v-stepper__step__step,
+.v-application .v-stepper__step--complete .v-stepper__step__step {
+  background-color: var(--gym-primary) !important;
+  color: #1A1A1A !important;
+}
+
+.v-application .v-toolbar:not(.glass-topbar) {
+  background: rgba(22, 2, 54, 0.48) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.v-application .v-chip {
+  border-radius: 9999px !important;
+  font-weight: 600;
+}
+
+.v-application .v-chip.success,
+.v-application .v-chip.primary {
+  background: rgba(204, 255, 0, 0.2) !important;
+  color: #CCFF00 !important;
+  border: 1px solid rgba(204, 255, 0, 0.45) !important;
+}
+
+.v-application .v-chip.error,
+.v-application .v-chip.red {
+  background: rgba(255, 107, 129, 0.2) !important;
+  color: #FF8DA0 !important;
+  border: 1px solid rgba(255, 107, 129, 0.45) !important;
+}
+
+/* Breadcrumbs */
+.v-application .v-breadcrumbs {
+  padding: 6px 16px !important;
+  margin-bottom: 16px;
+  display: inline-flex;
+  background: rgba(54, 9, 128, 0.45);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+.v-application .v-breadcrumbs__item {
+  color: rgba(255, 255, 255, 0.85) !important;
+  font-size: 0.85rem;
+}
+
+.v-application .v-breadcrumbs__item--disabled {
+  color: var(--gym-primary) !important;
+}
+
+/* Dividers */
+.v-application .v-divider {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(19, 0, 48, 0.8);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(158, 107, 255, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(204, 255, 0, 0.65);
+}
+
+/* Section Headers */
+.section-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--gym-primary);
+  margin-bottom: 4px;
+}
+
+.section-title {
+  font-family: var(--gym-font-display) !important;
+  font-size: 1.5rem;
+  color: #FFFFFF;
+  line-height: 1.25;
+}

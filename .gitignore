@@ -1,0 +1,26 @@
+.DS_Store
+node_modules/
+/dist/
+/release/
+/oracleJdk-27/
+/phpMyAdmin-5.2.3-all-languages/
+.vercel/
+.env
+.env.local
+.env.*.local
+*.jpg
+*.jks
+*.keystore
+service-account*.json
+google-services.json
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor directories and files
+.idea
+.vscode
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
